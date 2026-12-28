@@ -37,5 +37,5 @@ jobs:
         # Minor, not patch: golangci-lint adds and tightens linters in minor
         # releases, so floating them turns an unrelated pull request red with
         # no code change. Patch releases are fixes, and are worth taking.
-        version: v2.13
+        version: v2.16
         working-directory: ${{ matrix.module }}
