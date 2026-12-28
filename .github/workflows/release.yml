@@ -1,17 +1,34 @@
 name: Publish release
+
+# Releases are cut by running this workflow from main: it picks the next
+# version, tags the current commit and has goreleaser build, sign and publish
+# the release on that tag.
 on:
-  push:
-    tags:
-    - 'v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to increment
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: Exact version to release instead (e.g. v1.0.0)
+        type: string
+        required: false
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+concurrency: release
 
 jobs:
   release:
     name: Publish release
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      id-token: write
     steps:
     - name: Checkout
       uses: actions/checkout@v7
@@ -21,6 +38,43 @@ jobs:
         # find them; a shallow clone hides both, and the v0.4.0 run resolved
         # the previous tag as "<unknown>".
         fetch-depth: 0
+    - name: Determine release tag
+      id: tag
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        BUMP: ${{ inputs.bump }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$VERSION" ]; then
+          tag="v${VERSION#v}"
+          latest="(explicit)"
+        else
+          # Before this fork's first release the baseline is v0.5.4, the last
+          # release of stevapple/vault-plugin-secrets-acme it is based on.
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || echo v0.5.4)"
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          tag="v$major.$minor.$patch"
+        fi
+        if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Invalid version $tag"
+          exit 1
+        fi
+        echo "Releasing $tag (previous: $latest)" | tee -a "$GITHUB_STEP_SUMMARY"
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+    # A tag pushed with GITHUB_TOKEN triggers no other workflows, so this run
+    # is the only one that publishes. A tag left behind by a failed run is
+    # moved to this commit.
+    - name: Create the release tag
+      env:
+        TAG: ${{ steps.tag.outputs.tag }}
+      run: |
+        git tag --force "$TAG" "$GITHUB_SHA"
+        git push --force origin "refs/tags/$TAG"
     - name: Set up Go
       uses: actions/setup-go@v7
       with:
