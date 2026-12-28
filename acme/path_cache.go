@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -35,7 +39,7 @@ func (b *backend) cacheRead(ctx context.Context, req *logical.Request, _ *framew
 	}
 
 	return &logical.Response{
-		Data: map[string]any{
+		Data: map[string]interface{}{
 			"cached_certs": len(keys),
 		},
 	}, nil

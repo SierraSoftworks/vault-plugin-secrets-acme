@@ -7,11 +7,22 @@ builds:
       - CGO_ENABLED=0
     goos:
       - linux
-      - windows
       - darwin
+      - windows
+      - freebsd
     goarch:
+      - "386"
       - amd64
       - arm64
+    # The matrix is Vault's own: a secrets plugin runs as a second process
+    # beside the server, so a platform Vault does not ship is a platform the
+    # plugin cannot be loaded on. These two are the combinations Go will
+    # build but Vault does not publish; darwin/386 is not a Go target at all.
+    ignore:
+      - goos: freebsd
+        goarch: arm64
+      - goos: windows
+        goarch: arm64
   - main: ./cmd/sidecar
     id: vault-acme-sidecar
     binary: vault-acme-sidecar
@@ -19,14 +30,25 @@ builds:
       - CGO_ENABLED=0
     goos:
       - linux
-      - windows
       - darwin
+      - windows
+      - freebsd
     goarch:
+      - "386"
       - amd64
       - arm64
+    # The matrix is Vault's own: a secrets plugin runs as a second process
+    # beside the server, so a platform Vault does not ship is a platform the
+    # plugin cannot be loaded on. These two are the combinations Go will
+    # build but Vault does not publish; darwin/386 is not a Go target at all.
+    ignore:
+      - goos: freebsd
+        goarch: arm64
+      - goos: windows
+        goarch: arm64
 
 gomod:
-  proxy: true
+  proxy: false
 
 archives:
   - formats:
@@ -37,6 +59,9 @@ checksum:
 
 signs:
   - cmd: cosign
+    # cosign v3 writes a single Sigstore bundle holding the signature and the
+    # certificate; the separate --output-signature and --output-certificate
+    # flags are deprecated and, with the bundle format, produce nothing.
     signature: "${artifact}.sigstore.json"
     output: true
     artifacts: checksum

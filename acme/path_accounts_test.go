@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -10,23 +14,23 @@ import (
 func TestAccounts(t *testing.T) {
 	config, b := getTestConfig(t)
 
-	data := map[string]any{
-		"server_url":              pebbleHTTPSACMEServerURL,
+	data := map[string]interface{}{
+		"server_url":              "https://localhost:14000/dir",
 		"contact":                 "remi@lenstra.fr",
 		"terms_of_service_agreed": true,
 		"provider":                "exec",
-		"dns_resolvers":           []string{challTestSrvDNSServer},
+		"dns_resolvers":           []string{"127.0.0.1:8053"},
 	}
-	expected := map[string]any{
+	expected := map[string]interface{}{
 		"contact":                 "remi@lenstra.fr",
-		"server_url":              pebbleHTTPSACMEServerURL,
+		"server_url":              "https://localhost:14000/dir",
 		"terms_of_service_agreed": true,
 		"provider":                "exec",
 		"provider_configuration":  map[string]string{},
 		"key_type":                "EC256",
 		"enable_http_01":          false,
 		"enable_tls_alpn_01":      false,
-		"dns_resolvers":           []string{challTestSrvDNSServer},
+		"dns_resolvers":           []string{"127.0.0.1:8053"},
 		"ignore_dns_propagation":  false,
 	}
 
@@ -49,6 +53,10 @@ func TestAccounts(t *testing.T) {
 		{
 			"RSA2048",
 			"RSA2048",
+		},
+		{
+			"RSA3072",
+			"RSA3072",
 		},
 		{
 			"RSA4096",
@@ -109,8 +117,8 @@ func TestUpdateAccount(t *testing.T) {
 		Operation: logical.CreateOperation,
 		Path:      "accounts/lenstra",
 		Storage:   config.StorageView,
-		Data: map[string]any{
-			"server_url":              pebbleHTTPSACMEServerURL,
+		Data: map[string]interface{}{
+			"server_url":              "https://localhost:14000/dir",
 			"contact":                 "rem@lenstra.fr",
 			"terms_of_service_agreed": true,
 			"provider":                "exec",
@@ -131,8 +139,8 @@ func TestDeleteAccount(t *testing.T) {
 		Operation: logical.CreateOperation,
 		Path:      "accounts/lenstra",
 		Storage:   config.StorageView,
-		Data: map[string]any{
-			"server_url":              pebbleHTTPSACMEServerURL,
+		Data: map[string]interface{}{
+			"server_url":              "https://localhost:14000/dir",
 			"contact":                 "remi@lenstra.fr",
 			"terms_of_service_agreed": true,
 			"provider":                "exec",
@@ -142,10 +150,10 @@ func TestDeleteAccount(t *testing.T) {
 
 	req.Operation = logical.DeleteOperation
 	makeRequest(t, b, req, "")
-	makeRequest(t, b, req, "This account does not exists")
+	makeRequest(t, b, req, "This account does not exist")
 
 	req.Operation = logical.ReadOperation
-	makeRequest(t, b, req, "This account does not exists")
+	makeRequest(t, b, req, "This account does not exist")
 }
 
 func TestListAccounts(t *testing.T) {
@@ -157,14 +165,14 @@ func TestListAccounts(t *testing.T) {
 		Storage:   config.StorageView,
 	}
 	listResp := makeRequest(t, b, listReq, "")
-	require.Equal(t, map[string]any{}, listResp.Data)
+	require.Equal(t, map[string]interface{}{}, listResp.Data)
 
 	createReq := &logical.Request{
 		Operation: logical.CreateOperation,
 		Path:      "accounts/lenstra",
 		Storage:   config.StorageView,
-		Data: map[string]any{
-			"server_url":              pebbleHTTPSACMEServerURL,
+		Data: map[string]interface{}{
+			"server_url":              "https://localhost:14000/dir",
 			"contact":                 "remi@lenstra.fr",
 			"terms_of_service_agreed": true,
 			"provider":                "exec",
@@ -173,7 +181,7 @@ func TestListAccounts(t *testing.T) {
 	makeRequest(t, b, createReq, "")
 
 	listResp = makeRequest(t, b, listReq, "")
-	require.Equal(t, map[string]any{
+	require.Equal(t, map[string]interface{}{
 		"keys": []string{"lenstra"},
 	}, listResp.Data)
 }

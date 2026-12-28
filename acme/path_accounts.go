@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -11,10 +15,11 @@ import (
 	"github.com/hashicorp/vault/sdk/logical"
 )
 
-var keyTypes = []any{
+var keyTypes = []interface{}{
 	"EC256",
 	"EC384",
 	"RSA2048",
+	"RSA3072",
 	"RSA4096",
 	"RSA8192",
 }
@@ -51,7 +56,7 @@ func pathAccounts(b *backend) []*framework.Path {
 					AllowedValues: keyTypes,
 				},
 				// TODO(remi): We should have a list of those so we can request certs
-				// for domains registred to different providers
+				// for domains registered to different providers
 				"provider": {
 					Type: framework.TypeString,
 				},
@@ -103,6 +108,8 @@ func getKeyType(t string) (certcrypto.KeyType, error) {
 		return certcrypto.EC384, nil
 	case "RSA2048":
 		return certcrypto.RSA2048, nil
+	case "RSA3072":
+		return certcrypto.RSA3072, nil
 	case "RSA4096":
 		return certcrypto.RSA4096, nil
 	case "RSA8192":
@@ -180,7 +187,7 @@ func (b *backend) accountWrite(ctx context.Context, req *logical.Request, data *
 		b.Logger().Info("Updating account")
 		reg, err = client.Registration.UpdateRegistration(ctx, options)
 	} else {
-		b.Logger().Info("Registring new account")
+		b.Logger().Info("Registering new account")
 		reg, err = client.Registration.Register(ctx, options)
 	}
 
@@ -203,11 +210,11 @@ func (b *backend) accountRead(ctx context.Context, req *logical.Request, _ *fram
 		return nil, err
 	}
 	if a == nil {
-		return logical.ErrorResponse("This account does not exists"), nil
+		return logical.ErrorResponse("This account does not exist"), nil
 	}
 
 	return &logical.Response{
-		Data: map[string]any{
+		Data: map[string]interface{}{
 			"server_url":              a.ServerURL,
 			"registration_uri":        a.Registration.Location,
 			"contact":                 a.GetEmail(),
@@ -229,12 +236,12 @@ func (b *backend) accountDelete(ctx context.Context, req *logical.Request, _ *fr
 		return nil, err
 	}
 	if a == nil {
-		return logical.ErrorResponse("This account does not exists"), nil
+		return logical.ErrorResponse("This account does not exist"), nil
 	}
 
 	client, err := a.getClient()
 	if err != nil {
-		return nil, fmt.Errorf("failed to instanciate new client: %w", err)
+		return nil, fmt.Errorf("failed to instantiate new client: %w", err)
 	}
 
 	if err = client.Registration.DeleteRegistration(ctx); err != nil {
