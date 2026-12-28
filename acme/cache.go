@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -28,7 +32,12 @@ type CacheEntry struct {
 	Account string
 
 	// We have to copy all fields of the cert here as the []byte ones are not
-	// exported in certificate.Resource
+	// exported in certificate.Resource.
+	//
+	// Domain is what entries written before lego v5 carry; Domains is what
+	// lego v5 reports. Both are kept so an entry written by either version
+	// reads back the same way.
+	Domain            string
 	Domains           []string
 	CertURL           string
 	CertStableURL     string
@@ -42,6 +51,7 @@ func NewCacheEntry(account string, cert *certificate.Resource) *CacheEntry {
 	return &CacheEntry{
 		Users:             1,
 		Account:           account,
+		Domain:            firstDomain(cert.Domains),
 		Domains:           cert.Domains,
 		CertURL:           cert.CertURL,
 		CertStableURL:     cert.CertStableURL,
@@ -54,7 +64,7 @@ func NewCacheEntry(account string, cert *certificate.Resource) *CacheEntry {
 
 func (ce *CacheEntry) Certificate() *certificate.Resource {
 	return &certificate.Resource{
-		Domains:           ce.Domains,
+		Domains:           ce.domains(),
 		CertURL:           ce.CertURL,
 		CertStableURL:     ce.CertStableURL,
 		PrivateKey:        ce.PrivateKey,
@@ -62,6 +72,25 @@ func (ce *CacheEntry) Certificate() *certificate.Resource {
 		IssuerCertificate: ce.IssuerCertificate,
 		CSR:               ce.CSR,
 	}
+}
+
+// domains returns the names on the entry, falling back to the single Domain
+// that entries written before lego v5 carry.
+func (ce *CacheEntry) domains() []string {
+	if len(ce.Domains) > 0 {
+		return ce.Domains
+	}
+	if ce.Domain != "" {
+		return []string{ce.Domain}
+	}
+	return nil
+}
+
+func firstDomain(domains []string) string {
+	if len(domains) == 0 {
+		return ""
+	}
+	return domains[0]
 }
 
 func (ce *CacheEntry) Save(ctx context.Context, storage logical.Storage, key string) error {
@@ -109,10 +138,10 @@ func (c *Cache) Read(ctx context.Context, storage logical.Storage, role *role, k
 		}
 
 		notAfter := certs[0].NotAfter
-		certTTL := notAfter.Sub(certs[0].NotBefore).Seconds()
-		remaining := time.Until(notAfter).Seconds()
+		lifetime := notAfter.Sub(certs[0].NotBefore).Seconds()
+		used := lifetime - time.Until(notAfter).Seconds()
 
-		if remaining < float64(role.CacheForRatio)*certTTL/100 {
+		if used >= float64(role.CacheForRatio)*lifetime/100 {
 			// We can drop this entry from the cache since it won't be used anymore
 			err = c.Delete(ctx, storage, key)
 			return nil, err

@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -7,6 +11,12 @@ import (
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
 )
+
+// At 100 a cached certificate is served for the whole of its lifetime, so the
+// last request before it drops out of the cache receives one with no usable
+// life left. Where a consumer rotates below that is its own business and not
+// something the engine can know, so this warns rather than refuses.
+const cacheForRatioServesUntilExpiry = 100
 
 func pathRoles(b *backend) []*framework.Path {
 	return []*framework.Path{
@@ -21,6 +31,12 @@ func pathRoles(b *backend) []*framework.Path {
 		{
 			Pattern: "roles/" + framework.GenericNameRegex("role"),
 			Fields: map[string]*framework.FieldSchema{
+				// Every named path parameter must be declared, otherwise the
+				// SDK panics while generating the OpenAPI document.
+				"role": {
+					Type:     framework.TypeString,
+					Required: true,
+				},
 				"account": {
 					Type:     framework.TypeString,
 					Required: true,
@@ -34,12 +50,35 @@ func pathRoles(b *backend) []*framework.Path {
 				"allow_subdomains": {
 					Type: framework.TypeBool,
 				},
+				"allow_ip_sans": {
+					Type:        framework.TypeBool,
+					Description: "Allow IP addresses to be requested as names. Off by default: allowed_domains says nothing about addresses, so a role has to opt in before one is accepted.",
+				},
 				"disable_cache": {
 					Type: framework.TypeBool,
 				},
 				"cache_for_ratio": {
 					Type:    framework.TypeInt,
 					Default: 70,
+				},
+				"revoke_on_lease_expiry": {
+					Type:        framework.TypeBool,
+					Description: "Revoke the certificate at the ACME provider once the last lease on it goes away. Off by default: a lease expiring is not on its own evidence that the certificate has stopped being used.",
+				},
+				"key_type": {
+					Type:          framework.TypeString,
+					Default:       defaultCertKeyType,
+					AllowedValues: keyTypes,
+					Description:   "Type of the private key generated for each certificate, named as for an account's key_type. EC384 by default for roles created or updated without an explicit value; pre-existing roles stored without one keep RSA2048 until rewritten.",
+				},
+				"profile": {
+					Type:        framework.TypeString,
+					Description: "ACME certificate profile to request from the provider (draft-ietf-acme-profiles). Empty uses the provider's default profile.",
+				},
+				"enable_common_name": {
+					Type:        framework.TypeBool,
+					Default:     true,
+					Description: "Put the first requested name in the CSR's Subject Common Name. True by default to preserve historical behaviour; set to false when using ACME profiles or providers that omit or reject the Common Name.",
 				},
 			},
 			Operations: map[logical.Operation]framework.OperationHandler{
@@ -68,22 +107,43 @@ func (b *backend) roleCreateOrUpdate(ctx context.Context, req *logical.Request, 
 
 	cacheForRatio := data.Get("cache_for_ratio").(int)
 	if cacheForRatio <= 0 || cacheForRatio > 100 {
-		return logical.ErrorResponse("cache_for_ration should be greater than 0 and less than 100"), nil
+		return logical.ErrorResponse("cache_for_ratio should be greater than 0 and no greater than 100"), nil
+	}
+
+	keyType := data.Get("key_type").(string)
+	if _, err := getKeyType(keyType); err != nil {
+		return logical.ErrorResponse(err.Error()), nil
 	}
 
 	r := role{
-		Account:          data.Get("account").(string),
-		AllowedDomains:   data.Get("allowed_domains").([]string),
-		AllowBareDomains: data.Get("allow_bare_domains").(bool),
-		AllowSubdomains:  data.Get("allow_subdomains").(bool),
-		DisableCache:     data.Get("disable_cache").(bool),
-		CacheForRatio:    cacheForRatio,
+		Account:             data.Get("account").(string),
+		KeyType:             keyType,
+		Profile:             data.Get("profile").(string),
+		DisableCommonName:   !data.Get("enable_common_name").(bool),
+		AllowedDomains:      data.Get("allowed_domains").([]string),
+		AllowBareDomains:    data.Get("allow_bare_domains").(bool),
+		AllowSubdomains:     data.Get("allow_subdomains").(bool),
+		AllowIPSANs:         data.Get("allow_ip_sans").(bool),
+		DisableCache:        data.Get("disable_cache").(bool),
+		CacheForRatio:       cacheForRatio,
+		RevokeOnLeaseExpiry: data.Get("revoke_on_lease_expiry").(bool),
 	}
 	if err := r.save(ctx, req.Storage, req.Path); err != nil {
 		return nil, err
 	}
 
-	return b.roleRead(ctx, req, data)
+	resp, err := b.roleRead(ctx, req, data)
+	if err != nil {
+		return nil, err
+	}
+	if resp != nil && cacheForRatio >= cacheForRatioServesUntilExpiry {
+		resp.AddWarning(
+			"cache_for_ratio of 100 serves a cached certificate for the whole of its lifetime, so a request " +
+				"arriving just before the entry is dropped receives one that has expired or is about to. " +
+				"Leave room for whatever renewal window the consumers of this role need.")
+	}
+
+	return resp, nil
 }
 
 func (b *backend) roleRead(ctx context.Context, req *logical.Request, _ *framework.FieldData) (*logical.Response, error) {
@@ -92,17 +152,22 @@ func (b *backend) roleRead(ctx context.Context, req *logical.Request, _ *framewo
 		return nil, err
 	}
 	if r == nil {
-		return logical.ErrorResponse("This role does not exists"), nil
+		return logical.ErrorResponse("This role does not exist"), nil
 	}
 
 	return &logical.Response{
-		Data: map[string]any{
-			"account":            r.Account,
-			"allowed_domains":    r.AllowedDomains,
-			"allow_bare_domains": r.AllowBareDomains,
-			"allow_subdomains":   r.AllowSubdomains,
-			"disable_cache":      r.DisableCache,
-			"cache_for_ratio":    r.CacheForRatio,
+		Data: map[string]interface{}{
+			"account":                r.Account,
+			"allowed_domains":        r.AllowedDomains,
+			"allow_bare_domains":     r.AllowBareDomains,
+			"allow_subdomains":       r.AllowSubdomains,
+			"allow_ip_sans":          r.AllowIPSANs,
+			"disable_cache":          r.DisableCache,
+			"cache_for_ratio":        r.CacheForRatio,
+			"revoke_on_lease_expiry": r.RevokeOnLeaseExpiry,
+			"key_type":               r.keyTypeName(),
+			"profile":                r.Profile,
+			"enable_common_name":     !r.DisableCommonName,
 		},
 	}, nil
 }
@@ -127,6 +192,44 @@ type role struct {
 	AllowSubdomains  bool
 	DisableCache     bool
 	CacheForRatio    int
+	// Kept out of the JSON encoding because getCacheKey hashes this struct:
+	// revocation policy does not change the certificate that gets issued, so
+	// toggling it must not orphan every cache entry under the role.
+	// mapstructure ignores json tags, so the field still round-trips through
+	// storage in save/getRole.
+	RevokeOnLeaseExpiry bool `json:"-"`
+	// Kept out of the JSON encoding for the same reason: which names a role
+	// will accept is a policy question, and answering it differently must not
+	// invalidate the certificates already cached under the role.
+	AllowIPSANs bool `json:"-"`
+	// The key type changes the certificate that gets issued, so it belongs in
+	// the cache key hash. Every newly written role stores its key type
+	// explicitly (never collapsed to ""); omitempty keeps untouched legacy
+	// roles stored with KeyType == "" on the exact cache keys they already had.
+	KeyType string `json:",omitempty"`
+	// Both profile and Common Name inclusion change the issued certificate, so
+	// both belong in the hash; omitempty keeps roles left at the defaults on
+	// their existing cache keys. DisableCommonName is stored inverted so roles
+	// written before the field existed keep enable_common_name=true.
+	Profile           string `json:",omitempty"`
+	DisableCommonName bool   `json:",omitempty"`
+}
+
+// defaultCertKeyType is the key type written when a role is created or updated
+// without an explicit key_type.
+const defaultCertKeyType = "EC384"
+
+// legacyCertKeyType is what a pre-existing stored role with KeyType == ""
+// resolves to, preserving behaviour and cache keys for untouched roles across
+// upgrades.
+const legacyCertKeyType = "RSA2048"
+
+// keyTypeName returns the role's key type as a caller would have written it.
+func (r *role) keyTypeName() string {
+	if r.KeyType == "" {
+		return legacyCertKeyType
+	}
+	return r.KeyType
 }
 
 func getRole(ctx context.Context, storage logical.Storage, path string) (*role, error) {
@@ -138,7 +241,7 @@ func getRole(ctx context.Context, storage logical.Storage, path string) (*role, 
 		return nil, nil
 	}
 
-	var d map[string]any
+	var d map[string]interface{}
 	err = storageEntry.DecodeJSON(&d)
 	if err != nil {
 		return nil, err
@@ -154,7 +257,7 @@ func getRole(ctx context.Context, storage logical.Storage, path string) (*role, 
 }
 
 func (r *role) save(ctx context.Context, storage logical.Storage, path string) error {
-	var data map[string]any
+	var data map[string]interface{}
 	err := mapstructure.Decode(r, &data)
 	if err != nil {
 		return err

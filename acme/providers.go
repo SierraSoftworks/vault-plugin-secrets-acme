@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 package acme
 
 import (
@@ -39,7 +43,7 @@ func newVaultTLSALPN01Provider(ctx context.Context, logger log.Logger, req *logi
 
 func (p vaultProvider) Present(_ context.Context, domain, token, keyAuth string) error {
 	path := p.getPath(domain, token, keyAuth)
-	storageEntry, err := logical.StorageEntryJSON(path, map[string]any{
+	storageEntry, err := logical.StorageEntryJSON(path, map[string]interface{}{
 		"domain": domain,
 		"key":    keyAuth,
 	})
