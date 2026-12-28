@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a vulnerability
-    url: https://github.com/stevapple/vault-plugin-secrets-acme/security/advisories/new
+    url: https://github.com/SierraSoftworks/vault-plugin-secrets-acme/security/advisories/new
     about: Anything exploitable goes here privately, not in a public issue.
   - name: Upstream project
     url: https://github.com/Boostport/vault-plugin-secrets-acme

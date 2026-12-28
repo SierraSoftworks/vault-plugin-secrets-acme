@@ -9,7 +9,7 @@ discloses those, or that lets a role obtain a certificate outside its
 ## Reporting a vulnerability
 
 Report privately through GitHub's
-[private vulnerability reporting](https://github.com/stevapple/vault-plugin-secrets-acme/security/advisories/new)
+[private vulnerability reporting](https://github.com/SierraSoftworks/vault-plugin-secrets-acme/security/advisories/new)
 — the "Report a vulnerability" button on the Security tab. Please do not open a
 public issue for something exploitable.
 

@@ -1,7 +1,7 @@
 # Changelog
 
 Releases of this fork, from `v0.4.0` onwards, are described on its
-[releases page](https://github.com/stevapple/vault-plugin-secrets-acme/releases),
+[releases page](https://github.com/SierraSoftworks/vault-plugin-secrets-acme/releases),
 which is written by goreleaser from the commits in each tag. There is no
 hand-maintained changelog: keeping one alongside generated release notes means
 writing every change twice, and the file this replaces had gone years and

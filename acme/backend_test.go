@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SierraSoftworks/vault-plugin-secrets-acme/acme/sidecar"
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
-	"github.com/stevapple/vault-plugin-secrets-acme/acme/sidecar"
 	"github.com/stretchr/testify/require"
 )
 

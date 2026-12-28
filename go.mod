@@ -1,15 +1,15 @@
-module github.com/stevapple/vault-plugin-secrets-acme
+module github.com/SierraSoftworks/vault-plugin-secrets-acme
 
 go 1.26.0
 
 require (
+	github.com/SierraSoftworks/vault-plugin-secrets-acme/acme/sidecar v0.0.0-20241107232223-76c166cf0512
 	github.com/go-acme/lego/v5 v5.8.2
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/vault/api v1.23.0
 	github.com/hashicorp/vault/sdk v0.26.0
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.5.0
-	github.com/stevapple/vault-plugin-secrets-acme/acme/sidecar v0.0.0-20241107232223-76c166cf0512
 	github.com/stretchr/testify v1.12.1
 	software.sslmate.com/src/go-pkcs12 v0.7.4
 )
@@ -255,8 +255,8 @@ require (
 	go.uber.org/ratelimit v0.3.1 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
@@ -273,4 +273,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/stevapple/vault-plugin-secrets-acme/acme/sidecar => ./acme/sidecar
+replace github.com/SierraSoftworks/vault-plugin-secrets-acme/acme/sidecar => ./acme/sidecar

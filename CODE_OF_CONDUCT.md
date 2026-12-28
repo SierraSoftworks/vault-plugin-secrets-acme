@@ -23,4 +23,4 @@ raised it.
 A vulnerability is not a conduct matter — see [SECURITY.md](SECURITY.md).
 
 [cc]: https://www.contributor-covenant.org/
-[report]: https://github.com/stevapple/vault-plugin-secrets-acme/security/advisories/new
+[report]: https://github.com/SierraSoftworks/vault-plugin-secrets-acme/security/advisories/new

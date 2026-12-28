@@ -8,9 +8,9 @@ import (
 	"flag"
 	"os"
 
+	"github.com/SierraSoftworks/vault-plugin-secrets-acme/acme/sidecar"
 	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/vault/api"
-	"github.com/stevapple/vault-plugin-secrets-acme/acme/sidecar"
 )
 
 func main() {

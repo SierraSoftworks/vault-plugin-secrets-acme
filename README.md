@@ -1,5 +1,5 @@
 # Vault ACME
-[![Run tests](https://github.com/stevapple/vault-plugin-secrets-acme/actions/workflows/test.yml/badge.svg)](https://github.com/stevapple/vault-plugin-secrets-acme/actions/workflows/test.yml)
+[![Run tests](https://github.com/SierraSoftworks/vault-plugin-secrets-acme/actions/workflows/test.yml/badge.svg)](https://github.com/SierraSoftworks/vault-plugin-secrets-acme/actions/workflows/test.yml)
 
 Vault ACME is a [Vault](https://www.vaultproject.io/) secret engine that allows
 users and applications to retrieve TLS certificates validated by an [ACME provider](https://tools.ietf.org/html/rfc8555)
@@ -13,20 +13,22 @@ from Vault Agent templates, without re-issuing on every agent restart — see
 Discussion: https://github.com/hashicorp/vault/issues/4950
 
 ## About this fork
-This is a fork of [Boostport/vault-plugin-secrets-acme][boostport], which is
-itself a fork of [remilapeyre/vault-acme][remilapeyre] by Rémi Lapeyre, where
-the engine was written. Nearly all of the code here is theirs.
+This is a fork of [stevapple/vault-plugin-secrets-acme][stevapple] by YR Chen,
+which is itself a fork of [Boostport/vault-plugin-secrets-acme][boostport] and,
+before that, [remilapeyre/vault-acme][remilapeyre] by Rémi Lapeyre, where the
+engine was written. Nearly all of the code here is theirs.
 
 Like its upstreams it is distributed under the Mozilla Public License 2.0, a
 copy of which is in [LICENSE](LICENSE). MPL copyleft applies per file, so every
-file inherited from either upstream remains under that licence, as does every
+file inherited from an upstream remains under that licence, as does every
 modification made to one here.
 
+[stevapple]: https://github.com/stevapple/vault-plugin-secrets-acme
 [boostport]: https://github.com/Boostport/vault-plugin-secrets-acme
 [remilapeyre]: https://github.com/remilapeyre/vault-acme
 
 ## Download Vault ACME
-Binary releases can be downloaded at https://github.com/stevapple/vault-plugin-secrets-acme/releases.
+Binary releases can be downloaded at https://github.com/SierraSoftworks/vault-plugin-secrets-acme/releases.
 
 ## Verify Binaries
 The checksum for the binaries are signed with cosign. To verify the binaries, download the following files (where
@@ -44,7 +46,7 @@ plugin directory, as the instructions below assume that name.
 Then run the following commands to verify the checksums and signature:
 ```sh
 # Verify checksum signature
-$ cosign verify-blob --bundle vault-plugin-secrets-acme_${VERSION}_checksums.txt.sigstore.json vault-plugin-secrets-acme_${VERSION}_checksums.txt --certificate-identity "https://github.com/stevapple/vault-plugin-secrets-acme/.github/workflows/release.yml@refs/tags/v${VERSION}" --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+$ cosign verify-blob --bundle vault-plugin-secrets-acme_${VERSION}_checksums.txt.sigstore.json vault-plugin-secrets-acme_${VERSION}_checksums.txt --certificate-identity "https://github.com/SierraSoftworks/vault-plugin-secrets-acme/.github/workflows/release.yml@refs/tags/v${VERSION}" --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
 
 # Verify checksum with binaries
 $ sha256sum -c vault-plugin-secrets-acme_${VERSION}_checksums.txt
